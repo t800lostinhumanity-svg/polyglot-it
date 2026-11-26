@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polyglot IT</title>
+<meta name="description" content="Le vocabulaire de l'informatique et de la cybersécurité en français, anglais, espagnol, italien et allemand : glossaire, cartes, quiz et phrases du support.">
+<style>
+:root{--bg:#f7f7fb;--panel:#fff;--ink:#1b2030;--muted:#667;--line:#e2e3ec;--accent:#6d28d9;--ok:#15803d;--bad:#b91c1c;--soft:#f3efff}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0f17;--panel:#171927;--ink:#eceefa;--muted:#9aa0b8;--line:#272a3d;--accent:#a78bfa;--ok:#4ade80;--bad:#f87171;--soft:#1f1a36}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px 40px}
+header{padding:24px 0 6px}h1{margin:0;font-size:28px}h1 span{color:var(--accent)}.muted{color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:42px}
+button{cursor:pointer}nav button[aria-selected=true],button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted)}
+.tw{overflow-x:auto}.say{border:0;background:none;min-height:auto;padding:0 4px;cursor:pointer;font-size:15px}
+.flash{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;background:var(--soft)}
+.flash .big{font-size:30px;font-weight:700}.flash .hint{color:var(--muted);font-size:14px;margin-top:8px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:12px}
+.choices button.ok{border-color:var(--ok);color:var(--ok);font-weight:700}.choices button.ko{border-color:var(--bad);color:var(--bad)}
+.tag{font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:0 8px}
+footer{color:var(--muted);font-size:13px}footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Polyglot <span>IT</span></h1><p class="muted" style="margin:4px 0 0">Le vocabulaire de l'informatique et de la cybersécurité en 5 langues, avec la prononciation.</p></header>
+  <div class="card row">
+    <label class="row">De <select id="from"></select></label>
+    <label class="row">vers <select id="to"></select></label>
+    <label class="row">Thème <select id="cat"><option value="">Tous</option></select></label>
+  </div>
+  <nav role="tablist">
+    <button data-tab="glossary" aria-selected="true">Glossaire</button>
+    <button data-tab="cards" aria-selected="false">Cartes</button>
+    <button data-tab="quiz" aria-selected="false">Quiz</button>
+    <button data-tab="phrases" aria-selected="false">Phrases utiles</button>
+  </nav>
+  <section id="glossary"></section>
+  <section id="cards" hidden></section>
+  <section id="quiz" hidden></section>
+  <section id="phrases" hidden></section>
+  <footer>Créé par <a href="https://github.com/t800lostinhumanity-svg">Antoine Ricci</a>, technicien systèmes et réseaux en formation (français, anglais, espagnol, italien, notions d'allemand). Prononciation par la synthèse vocale de votre appareil. <a href="https://github.com/t800lostinhumanity-svg/polyglot-it">Code source</a>.</footer>
+</div>
+<script src="data.js"></script>
+<script>
+(function () {
+  'use strict';
+  const D = window.POLYGLOT, $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const langs = Object.entries(D.LANGS);
+  $('from').innerHTML = langs.map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('to').innerHTML = langs.map(([k, v]) => `<option value="${k}" ${k === 'en' ? 'selected' : ''}>${v}</option>`).join('');
+  $('cat').innerHTML += Object.entries(D.CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  const from = () => $('from').value, to = () => $('to').value;
+  const pool = () => D.terms.filter(t => !$('cat').value || t.cat === $('cat').value);
+
+  function say(text, lang) {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/\(.*?\)/g, '')); u.lang = D.VOICE[lang]; u.rate = 0.9; speechSynthesis.speak(u);
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) say(b.dataset.say, b.dataset.lang); });
+  const sayBtn = (text, lang) => `<button class="say" data-say="${esc(text)}" data-lang="${lang}" aria-label="Écouter">🔊</button>`;
+
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+    ['glossary', 'cards', 'quiz', 'phrases'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+    render();
+  }));
+  ['from', 'to', 'cat'].forEach(id => $(id).addEventListener('change', () => { card = null; q = null; render(); }));
+
+  // glossary
+  function renderGlossary() {
+    const filter = ($('search') && $('search').value || '').toLowerCase();
+    const rows = pool().filter(t => !filter || langs.some(([l]) => t[l].toLowerCase().includes(filter)));
+    const focus = document.activeElement && document.activeElement.id === 'search';
+    $('glossary').innerHTML = `<div class="card"><input id="search" placeholder="Rechercher dans les 5 langues…" value="${esc(filter)}" style="width:100%">
+      <div class="tw"><table style="margin-top:10px"><tr>${langs.map(([, v]) => `<th>${v}</th>`).join('')}</tr>
+      ${rows.map(t => `<tr>${langs.map(([l]) => `<td>${esc(t[l])}${sayBtn(t[l], l)}</td>`).join('')}</tr>`).join('')}</table></div>
+      <p class="muted">${rows.length} terme(s)</p></div>`;
+    $('search').addEventListener('input', renderGlossary);
+    if (focus) { const s = $('search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  }
+
+  // flashcards (simple spaced repetition: unknown cards come back more often)
+  let card = null, flipped = false;
+  const box = store.get('pg-box', {});
+  function pickCard() {
+    const p = pool(); const weights = p.map(t => 2 ** (3 - Math.min(3, box[t.id] || 0)));
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < p.length; i++) { r -= weights[i]; if (r <= 0) return p[i]; } return p[0];
+  }
+  function renderCards() {
+    if (!card) { card = pickCard(); flipped = false; }
+    const known = pool().filter(t => (box[t.id] || 0) >= 3).length;
+    $('cards').innerHTML = `<div class="card flash" id="flash"><span class="tag">${D.CATEGORIES[card.cat]}</span>
+      <div class="big">${esc(card[from()])}</div>${flipped ? `<div class="big" style="color:var(--accent);margin-top:10px">${esc(card[to()])} ${sayBtn(card[to()], to())}</div>` : '<div class="hint">Touchez pour retourner la carte</div>'}</div>
+      <div class="row" style="justify-content:center"><button id="again">À revoir</button><button class="primary" id="good">Je savais</button></div>
+      <p class="muted" style="text-align:center">${known} / ${pool().length} termes maîtrisés</p>`;
+    $('flash').onclick = e => { if (e.target.closest('.say')) return; flipped = !flipped; renderCards(); if (flipped) say(card[to()], to()); };
+    $('good').onclick = () => { box[card.id] = (box[card.id] || 0) + 1; store.set('pg-box', box); card = null; renderCards(); };
+    $('again').onclick = () => { box[card.id] = 0; store.set('pg-box', box); card = null; renderCards(); };
+  }
+
+  // quiz
+  let q = null, score = { ok: 0, total: 0 };
+  function newQuestion() {
+    const p = pool(); const answer = p[Math.floor(Math.random() * p.length)];
+    const others = p.filter(t => t.id !== answer.id).sort(() => Math.random() - 0.5).slice(0, 3);
+    q = { answer, options: [answer, ...others].sort(() => Math.random() - 0.5), done: false };
+  }
+  function renderQuiz() {
+    if (!q) newQuestion();
+    $('quiz').innerHTML = `<div class="card"><div class="muted">Comment dit-on en ${D.LANGS[to()].toLowerCase()} :</div>
+      <div style="font-size:26px;font-weight:700;margin:6px 0">${esc(q.answer[from()])}</div>
+      <div class="choices">${q.options.map(o => `<button data-id="${o.id}" class="${q.done ? (o.id === q.answer.id ? 'ok' : (o.id === q.picked ? 'ko' : '')) : ''}">${esc(o[to()])}</button>`).join('')}</div>
+      <div class="row" style="justify-content:space-between;margin-top:12px"><span>Score : <b>${score.ok}</b> / ${score.total}</span>${q.done ? '<button class="primary" id="nextq">Suivant</button>' : ''}</div></div>`;
+    $('quiz').querySelectorAll('[data-id]').forEach(b => b.onclick = () => {
+      if (q.done) return; q.done = true; q.picked = +b.dataset.id; score.total++; if (q.picked === q.answer.id) score.ok++;
+      say(q.answer[to()], to()); renderQuiz();
+    });
+    if ($('nextq')) $('nextq').onclick = () => { newQuestion(); renderQuiz(); };
+  }
+
+  // phrases
+  function renderPhrases() {
+    const ctx = { support: 'Support', security: 'Sécurité', interview: 'Entretien d\'embauche' };
+    $('phrases').innerHTML = Object.entries(ctx).map(([k, label]) => `<div class="card"><b>${label}</b><div class="tw"><table>
+      ${D.phrases.filter(p => p.cat === k).map(p => `<tr><td>${esc(p[from()])}</td><td><b>${esc(p[to()])}</b> ${sayBtn(p[to()], to())}</td></tr>`).join('')}</table></div></div>`).join('');
+  }
+
+  function render() {
+    if (!$('glossary').hidden) renderGlossary(); if (!$('cards').hidden) renderCards();
+    if (!$('quiz').hidden) renderQuiz(); if (!$('phrases').hidden) renderPhrases();
+  }
+  render();
+})();
+</script>
+</body>
+</html>
